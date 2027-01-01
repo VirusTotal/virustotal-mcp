@@ -324,3 +324,19 @@ def test_windows_hard_linked_reference_is_rejected(tmp_path):
     os.link(reference, tmp_path.resolve() / "second-link.json")
     with pytest.raises(cli.CLIError):
         cli.persist_reference(Settings(TOKEN), SHA, state)
+
+
+@WINDOWS
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+def test_windows_reserved_device_names_are_rejected(tmp_path):
+    root = tmp_path.resolve()
+    settings = Settings(TOKEN)
+
+    valid_dir = root / "console" / "state"
+    assert cli.persist_reference(settings, SHA, valid_dir) is True
+
+    for name in ("NUL", "con.txt", "COM1"):
+        reserved_dir = root / name / "state"
+        with pytest.raises(cli.CLIError) as rejected:
+            cli.persist_reference(settings, SHA, reserved_dir)
+        assert rejected.value.code == "local_state_unavailable"
