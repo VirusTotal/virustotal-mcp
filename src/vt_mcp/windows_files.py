@@ -26,6 +26,14 @@ from ctypes import wintypes as w
 from pathlib import Path
 
 
+def _is_reserved(part):
+    isreserved = getattr(os.path, "isreserved", None)
+    if isreserved is None:
+        # Python 3.12 fallback
+        return Path(part).is_reserved()
+    return isreserved(part)
+
+
 class WindowsFiles:
     def __init__(self):
         self.kernel = c.WinDLL("kernel32", use_last_error=True)
@@ -145,10 +153,7 @@ class WindowsFiles:
         if not path.is_absolute() or not re.fullmatch(r"[A-Za-z]:", path.drive):
             raise OSError("Use an absolute local Windows path.")
         if any(
-            part in {".", ".."}
-            or ":" in part
-            or part.endswith((".", " "))
-            or Path(part).is_reserved()
+            part in {".", ".."} or ":" in part or part.endswith((".", " ")) or _is_reserved(part)
             for part in path.parts[1:]
         ):
             raise OSError(
